@@ -137,7 +137,7 @@ body:not(.org) .tb .ta{display:none}
 .xbx .kv{border-color:rgba(255,255,255,.3)}
 .xbx h2{display:inline-block;background:#fff;color:#107c10;border-radius:999px;padding:5px 16px;margin-bottom:14px}
 .xbx .av{background:#fff;color:#107c10}
-.xbh{margin:12px 0 -2px;font-weight:600}
+.xbh,.stah{margin:12px 0 -2px;font-weight:600}
 .xbx .sbr{background:rgba(255,255,255,.25)}.xbx .sbr i{background:#fff}.xbx .sa{color:rgba(255,255,255,.85)}
 .xbx .sr img,.xbx .sr .sc{background:rgba(0,0,0,.25);color:#fff}
 .sr.ac{grid-template-columns:2.1rem 1fr auto}.sr.ac img,.sr.ac .sc{width:2.1rem;height:2.1rem}
@@ -377,6 +377,7 @@ body:not(.org) .tb .ta{display:none}
     <div class="kv" id="stMoK"><span class="sub" id="stMoL">Este mes</span><b id="stMo"></b></div>
     <div class="kv"><span class="sub">Últimas 2 semanas</span><b id="st2"></b></div>
     <div class="stl" id="stList"></div>
+    <div class="sub stah" id="stAH" hidden>Últimos logros</div><div class="stl" id="stAch"></div>
     <div class="kv"><span class="sub">Más jugado</span><b id="stM"></b></div>
     <div class="kv" id="stLibK"><span class="sub">Biblioteca</span><b id="stLib"></b></div>
   </section>
@@ -852,6 +853,9 @@ function paintG(p,d,man){
     $("stList").innerHTML=rec.length?rec.map(r=>{const a=r.ach?`<span class="sa">🏆 ${r.ach.d}/${r.ach.t}</span>`:"";
       const tip=`${r.name}: ${fmt(r.h,1)} h en 2 semanas${r.t?` · ${fmt(r.t)} h en total`:""}${r.ach?` · ${r.ach.d} de ${r.ach.t} logros`:""}`;
       return`<div class="sr" data-tip="${esc(tip)}" tabindex="0">${r.id?`<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${r.id}/header.jpg" alt="" loading="lazy" data-i="${esc(r.name[0]||"?")}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sc',textContent:this.dataset.i}))">`:`<span class="sc">${esc(r.name[0]||"?")}</span>`}<div class="sm"><div class="sn">${esc(r.name)}</div><div class="sbr"><i style="width:${Math.max(4,r.h/mx*100).toFixed(0)}%"></i></div></div><div class="sv"><b>${fmt(r.h,1)} h</b>${a}</div></div>`}).join(""):'<div class="sub" style="padding:8px 0">Sin actividad en las últimas 2 semanas</div>';
+    const LA=d.lastAch||[];$("stAH").hidden=!LA.length;
+    $("stAch").innerHTML=LA.map(a=>{const tip=`${a.name} · ${a.game} · ${ago(a.at)}`;
+      return`<div class="sr ac" data-tip="${esc(tip)}" tabindex="0"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${esc(a.id)}/header.jpg" alt="" loading="lazy" data-i="🏆" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sc',textContent:this.dataset.i}))"><div class="sm"><div class="sn">${esc(a.name)}</div><div class="sa">${esc(a.game)} · ${ago(a.at)}</div></div></div>`}).join("");
     $("stLibK").style.display=d.games?"":"none";if(d.games)$("stLib").textContent=`${fmt(d.games)} juegos · ${fmt(d.played)} jugados`;
     }
   else if(p==="ps"){psFill(d);$("psLast").textContent=d.last?gTxt(d.last.game,d.last.at):"–"}
