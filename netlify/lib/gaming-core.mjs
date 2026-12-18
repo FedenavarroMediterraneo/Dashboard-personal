@@ -18,7 +18,7 @@ async function getJson(url, fetchImpl, headers) {
 }
 
 // ---------- Steam (API oficial). Necesita perfil con "detalles de juego" en público. ----------
-export async function getSteam({ env, fetchImpl = fetch }) {
+export async function getSteam({ env, store, now = Date.now(), fetchImpl = fetch }) {
   if (!env.STEAM_API_KEY || !env.STEAM_ID) throw new GamingError('config');
   const j = await getJson(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&include_appinfo=1&include_played_free_games=1&format=json`, fetchImpl);
   const games = j?.response?.games;
@@ -26,6 +26,21 @@ export async function getSteam({ env, fetchImpl = fetch }) {
   const sum = k => games.reduce((a, g) => a + (+g[k] || 0), 0);
   const recent = games.filter(g => g.playtime_2weeks > 0).sort((a, b) => b.playtime_2weeks - a.playtime_2weeks).slice(0, 8);
   const top = games.reduce((a, g) => (!a || g.playtime_forever > a.playtime_forever ? g : a), null);
+  // Horas del mes: Steam solo da total y últimas 2 semanas, así que se guarda el total al cambiar de mes y se resta.
+  let month = null, monthApprox = false;
+  if (store) {
+    try {
+      const totalMin = sum('playtime_forever'), twoMin = sum('playtime_2weeks');
+      const ymd = new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }), mk = ymd.slice(0, 7), day = +ymd.slice(8, 10);
+      const sv = await store.get('steam-month', { type: 'json' }).catch(() => null);
+      let st;
+      if (sv && sv.m === mk) st = { ...sv, last: totalMin };
+      else if (sv && typeof sv.last === 'number') st = { m: mk, base: sv.last, approx: false, last: totalMin };
+      else st = { m: mk, base: Math.max(0, totalMin - twoMin * Math.min(1, day / 14)), approx: true, last: totalMin };
+      await store.setJSON('steam-month', st);
+      month = r1(Math.max(0, totalMin - st.base) / 60); monthApprox = !!st.approx;
+    } catch { /* el resto de datos sigue valiendo */ }
+  }
   // Logros de los 3 juegos más recientes (1 petición cada uno; si un juego no tiene logros se ignora).
   const achOf = async g => {
     const j = await getJson(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&appid=${enc(g.appid)}&format=json`, fetchImpl);
@@ -37,6 +52,7 @@ export async function getSteam({ env, fetchImpl = fetch }) {
     hours: Math.round(sum('playtime_forever') / 60), two: r1(sum('playtime_2weeks') / 60),
     bars: recent.map(g => r1(g.playtime_2weeks / 60)), names: recent.map(g => g.name || 'Juego ' + g.appid),
     recent: recent.slice(0, 5).map((g, i) => ({ id: g.appid, name: g.name || 'Juego ' + g.appid, h: r1(g.playtime_2weeks / 60), t: Math.round(g.playtime_forever / 60), ach: achs[i]?.status === 'fulfilled' ? achs[i].value : null })),
+    ...(month != null ? { month, monthApprox } : {}),
     games: games.length, played: games.filter(g => g.playtime_forever > 0).length,
     top: top && top.playtime_forever > 0 ? { name: top.name || 'Juego ' + top.appid, hours: Math.round(top.playtime_forever / 60) } : null,
   };

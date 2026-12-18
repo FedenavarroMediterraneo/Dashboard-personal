@@ -16,6 +16,16 @@ await t('steam: horas, últimas 2 semanas, barras y más jugado', async () => {
   assert.deepEqual(d.top, { name: 'Factorio', hours: 312 });
   assert.ok(seen[0].includes('steamid=7656'));
 });
+await t('steam: horas del mes con el total guardado al cambiar de mes', async () => {
+  const mk = (forever, two) => async u => resp({ response: { games: [{ appid: 1, name: 'A', playtime_forever: forever, playtime_2weeks: two }] } });
+  const store = mem(); const env = { STEAM_API_KEY: 'K', STEAM_ID: '1' };
+  const d1 = await getSteam({ env, store, now: Date.parse('2026-12-18T12:00:00Z'), fetchImpl: mk(6000, 300) });
+  assert.equal(d1.monthApprox, true); assert.equal(d1.month, 5); // 100 h - 5 h de las 2 semanas
+  const d2 = await getSteam({ env, store, now: Date.parse('2026-12-20T12:00:00Z'), fetchImpl: mk(6120, 300) });
+  assert.equal(d2.month, 7); // base 95 h -> 102 h
+  const d3 = await getSteam({ env, store, now: Date.parse('2027-01-02T12:00:00Z'), fetchImpl: mk(6300, 100) });
+  assert.equal(d3.monthApprox, false); assert.equal(d3.month, 3); // base = último total de diciembre (102 h) -> 105 h
+});
 await t('steam: perfil privado, clave mala, sin configurar', async () => {
   await rejects(getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '1' }, fetchImpl: async () => resp({ response: {} }) }), 'private');
   await rejects(getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '1' }, fetchImpl: async () => resp({}, 403) }), 'auth');
