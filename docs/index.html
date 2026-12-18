@@ -374,6 +374,7 @@ body:not(.org) .tb .ta{display:none}
   </section>
   <section class="card c3 stx" id="cSteam"><h2>Steam</h2>
     <div class="big" id="stH"></div><div class="sub">en total</div>
+    <div class="kv" id="stMoK"><span class="sub" id="stMoL">Este mes</span><b id="stMo"></b></div>
     <div class="kv"><span class="sub">Últimas 2 semanas</span><b id="st2"></b></div>
     <div class="stl" id="stList"></div>
     <div class="kv"><span class="sub">Más jugado</span><b id="stM"></b></div>
@@ -845,7 +846,7 @@ function xbLists(d){
 }
 function paintG(p,d,man){
   if(p==="xbox"){gDiag.xbox=d.diag?"Logros: "+d.diag:"";const av=$("xbAv");if(d.pic){av.style.backgroundImage=`url("${d.pic}")`;av.style.backgroundSize="cover";av.textContent=""}else{av.style.backgroundImage="";av.textContent=(d.tag||"X")[0].toUpperCase()}$("xbTag").textContent=d.tag;$("xbG").textContent=fmt(d.score);$("xbA").textContent=d.ach==null?"–":fmt(d.ach);$("xbL").textContent=d.last?gTxt(d.last.game,d.last.at):"–";xbLists(d)}
-  else if(p==="steam"){$("stH").textContent=fmt(d.hours)+" h";$("st2").textContent="+"+fmt(d.two,1)+" h";$("stM").textContent=d.top?`${d.top.name} · ${fmt(d.top.hours)} h`:"–";
+  else if(p==="steam"){$("stH").textContent=fmt(d.hours)+" h";$("st2").textContent="+"+fmt(d.two,1)+" h";$("stMoK").style.display=d.month==null?"none":"";if(d.month!=null){$("stMo").textContent=(d.monthApprox?"≈ ":"+")+fmt(d.month,1)+" h";$("stMoK").title=d.monthApprox?"Primer mes medido: es una estimación a partir de las últimas 2 semanas":""}$("stM").textContent=d.top?`${d.top.name} · ${fmt(d.top.hours)} h`:"–";
     const rec=d.recent&&d.recent.length?d.recent:(d.names||[]).slice(0,5).map((n,i)=>({name:n,h:d.bars[i]}));
     const mx=Math.max(...rec.map(r=>r.h),.1);
     $("stList").innerHTML=rec.length?rec.map(r=>{const a=r.ach?`<span class="sa">🏆 ${r.ach.d}/${r.ach.t}</span>`:"";
