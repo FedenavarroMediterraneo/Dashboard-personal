@@ -7,8 +7,10 @@ const rejects = async (p, kind) => { try { await p; } catch (e) { assert.equal(e
 
 await t('steam: horas, últimas 2 semanas, barras y más jugado', async () => {
   const games = [{ appid: 1, name: 'Factorio', playtime_forever: 18720, playtime_2weeks: 300 }, { appid: 2, name: 'Hades', playtime_forever: 600, playtime_2weeks: 90 }, { appid: 3, name: 'Viejo', playtime_forever: 60 }];
-  const seen = []; const f = async u => { seen.push(u); return resp({ response: { games } }); };
+  const seen = []; const f = async u => { seen.push(u); if (u.includes('GetPlayerAchievements')) return u.includes('appid=2') ? resp({}, 400) : resp({ playerstats: { achievements: [{ achieved: 1 }, { achieved: 0 }, { achieved: 1 }] } }); return resp({ response: { games } }); };
   const d = await getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '7656' }, fetchImpl: f });
+  assert.equal(d.recent[0].id, 1); assert.deepEqual(d.recent[0].ach, { d: 2, t: 3 }); assert.equal(d.recent[1].ach, null); assert.equal(d.recent[0].t, 312);
+  assert.equal(d.games, 3); assert.equal(d.played, 3);
   assert.equal(d.hours, 323); assert.equal(d.two, 6.5);
   assert.deepEqual(d.bars, [5, 1.5]); assert.deepEqual(d.names, ['Factorio', 'Hades']);
   assert.deepEqual(d.top, { name: 'Factorio', hours: 312 });

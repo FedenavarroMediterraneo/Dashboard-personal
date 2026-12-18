@@ -26,9 +26,18 @@ export async function getSteam({ env, fetchImpl = fetch }) {
   const sum = k => games.reduce((a, g) => a + (+g[k] || 0), 0);
   const recent = games.filter(g => g.playtime_2weeks > 0).sort((a, b) => b.playtime_2weeks - a.playtime_2weeks).slice(0, 8);
   const top = games.reduce((a, g) => (!a || g.playtime_forever > a.playtime_forever ? g : a), null);
+  // Logros de los 3 juegos más recientes (1 petición cada uno; si un juego no tiene logros se ignora).
+  const achOf = async g => {
+    const j = await getJson(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&appid=${enc(g.appid)}&format=json`, fetchImpl);
+    const l = j?.playerstats?.achievements;
+    return Array.isArray(l) && l.length ? { d: l.filter(x => +x.achieved === 1).length, t: l.length } : null;
+  };
+  const achs = await Promise.allSettled(recent.slice(0, 3).map(achOf));
   return {
     hours: Math.round(sum('playtime_forever') / 60), two: r1(sum('playtime_2weeks') / 60),
     bars: recent.map(g => r1(g.playtime_2weeks / 60)), names: recent.map(g => g.name || 'Juego ' + g.appid),
+    recent: recent.slice(0, 5).map((g, i) => ({ id: g.appid, name: g.name || 'Juego ' + g.appid, h: r1(g.playtime_2weeks / 60), t: Math.round(g.playtime_forever / 60), ach: achs[i]?.status === 'fulfilled' ? achs[i].value : null })),
+    games: games.length, played: games.filter(g => g.playtime_forever > 0).length,
     top: top && top.playtime_forever > 0 ? { name: top.name || 'Juego ' + top.appid, hours: Math.round(top.playtime_forever / 60) } : null,
   };
 }
