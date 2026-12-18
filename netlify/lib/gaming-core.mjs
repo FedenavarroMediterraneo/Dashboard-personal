@@ -43,16 +43,20 @@ export async function getSteam({ env, store, now = Date.now(), fetchImpl = fetch
   }
   // Logros de los 3 juegos más recientes (1 petición cada uno; si un juego no tiene logros se ignora).
   const achOf = async g => {
-    const j = await getJson(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&appid=${enc(g.appid)}&format=json`, fetchImpl);
+    const j = await getJson(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&appid=${enc(g.appid)}&l=spanish&format=json`, fetchImpl);
     const l = j?.playerstats?.achievements;
-    return Array.isArray(l) && l.length ? { d: l.filter(x => +x.achieved === 1).length, t: l.length } : null;
+    if (!Array.isArray(l) || !l.length) return null;
+    const got = l.filter(x => +x.achieved === 1);
+    return { d: got.length, t: l.length, u: got.filter(x => +x.unlocktime > 0).map(x => ({ n: String(x.name || x.apiname || 'Logro'), at: +x.unlocktime })) };
   };
   const achs = await Promise.allSettled(recent.slice(0, 3).map(achOf));
+  const lastAch = achs.flatMap((r, i) => (r.status === 'fulfilled' && r.value ? r.value.u.map(x => ({ game: recent[i].name, id: recent[i].appid, name: x.n, at: new Date(x.at * 1000).toISOString() })) : []))
+    .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
   return {
     hours: Math.round(sum('playtime_forever') / 60), two: r1(sum('playtime_2weeks') / 60),
     bars: recent.map(g => r1(g.playtime_2weeks / 60)), names: recent.map(g => g.name || 'Juego ' + g.appid),
-    recent: recent.slice(0, 5).map((g, i) => ({ id: g.appid, name: g.name || 'Juego ' + g.appid, h: r1(g.playtime_2weeks / 60), t: Math.round(g.playtime_forever / 60), ach: achs[i]?.status === 'fulfilled' ? achs[i].value : null })),
-    ...(month != null ? { month, monthApprox } : {}),
+    recent: recent.slice(0, 5).map((g, i) => ({ id: g.appid, name: g.name || 'Juego ' + g.appid, h: r1(g.playtime_2weeks / 60), t: Math.round(g.playtime_forever / 60), ach: achs[i]?.status === 'fulfilled' && achs[i].value ? { d: achs[i].value.d, t: achs[i].value.t } : null })),
+    ...(month != null ? { month, monthApprox } : {}), ...(lastAch.length ? { lastAch } : {}),
     games: games.length, played: games.filter(g => g.playtime_forever > 0).length,
     top: top && top.playtime_forever > 0 ? { name: top.name || 'Juego ' + top.appid, hours: Math.round(top.playtime_forever / 60) } : null,
   };
