@@ -137,6 +137,10 @@ body:not(.org) .tb .ta{display:none}
 .xbx .kv{border-color:rgba(255,255,255,.3)}
 .xbx h2{display:inline-block;background:#fff;color:#107c10;border-radius:999px;padding:5px 16px;margin-bottom:14px}
 .xbx .av{background:#fff;color:#107c10}
+.xbh{margin:12px 0 -2px;font-weight:600}
+.xbx .sbr{background:rgba(255,255,255,.25)}.xbx .sbr i{background:#fff}.xbx .sa{color:rgba(255,255,255,.85)}
+.xbx .sr img,.xbx .sr .sc{background:rgba(0,0,0,.25);color:#fff}
+.sr.ac{grid-template-columns:2.1rem 1fr auto}.sr.ac img,.sr.ac .sc{width:2.1rem;height:2.1rem}
 .stx{background:#14161a;color:#fff}
 .stx .sub,.stx small{color:#c9ced6}
 .stx .kv{border-color:rgba(255,255,255,.18)}
@@ -365,6 +369,8 @@ body:not(.org) .tb .ta{display:none}
     <div class="tag"><div class="av" id="xbAv">F</div><div><b id="xbTag"></b><div class="sub"><span id="xbG"></span> G</div></div></div>
     <div class="kv"><span class="sub">Logros</span><b id="xbA"></b></div>
     <div class="kv"><span class="sub">Último logro</span><b id="xbL"></b></div>
+    <div class="sub xbh" id="xbRH" hidden>Últimos juegos</div><div class="stl" id="xbRec"></div>
+    <div class="sub xbh" id="xbAH" hidden>Últimos logros</div><div class="stl" id="xbAch"></div>
   </section>
   <section class="card c3 stx" id="cSteam"><h2>Steam</h2>
     <div class="big" id="stH"></div><div class="sub">en total</div>
@@ -827,8 +833,18 @@ let lastW=0;try{new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.wid
 const GK="gamingCache",GP=["steam","xbox","ps","nintendo"],gLive={},gErr={},gDet={},gDiag={};
 const GE={config:"falta configurarlo en Netlify",private:"perfil privado o sin juegos visibles",auth:"clave rechazada",rate:"límite de peticiones",api:"el servicio no responde bien",network:"sin conexión con el servicio",format:"código con formato incorrecto",key:"clave del dashboard incorrecta"};
 const gTxt=(game,at)=>at&&!isNaN(new Date(at))?`${game} · ${ago(at)}`:game;
+const xbPh=n=>`<span class="sc">${esc((n||"?")[0])}</span>`,xbImg=(u,n)=>u?`<img src="${esc(u)}" alt="" loading="lazy" data-i="${esc((n||"?")[0])}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sc',textContent:this.dataset.i}))">`:xbPh(n);
+function xbLists(d){
+  const R=d.recent||[],A=d.lastAch||[];
+  $("xbRH").hidden=!R.length;$("xbAH").hidden=!A.length;
+  $("xbRec").innerHTML=R.map(r=>{const pc2=r.p!=null?r.p:(r.tot?r.a/r.tot*100:null),
+    tip=`${r.name}${r.at?" · "+ago(r.at):""}${r.tot?` · ${r.a} de ${r.tot} logros`:""}${r.gt?` · ${fmt(r.g||0)} de ${fmt(r.gt)} G`:""}`;
+    return`<div class="sr" data-tip="${esc(tip)}" tabindex="0">${xbImg(r.img,r.name)}<div class="sm"><div class="sn">${esc(r.name)}</div>${pc2!=null?`<div class="sbr"><i style="width:${Math.max(3,Math.min(100,pc2)).toFixed(0)}%"></i></div>`:`<div class="sa">${r.at?ago(r.at):""}</div>`}</div><div class="sv"><b>${pc2!=null?Math.round(pc2)+" %":(r.a?"🏆 "+r.a:"")}</b>${r.tot?`<span class="sa">🏆 ${r.a}/${r.tot}</span>`:""}</div></div>`}).join("");
+  $("xbAch").innerHTML=A.map(a=>{const tip=`${a.name}${a.at?" · "+ago(a.at):""}${a.g?` · +${a.g} G`:""}`;
+    return`<div class="sr ac" data-tip="${esc(tip)}" tabindex="0">${xbImg(a.img,a.name)}<div class="sm"><div class="sn">${esc(a.name)}</div><div class="sa">${a.at?ago(a.at):""}</div></div><div class="sv"><b>${a.g?"+"+a.g+" G":""}</b></div></div>`}).join("");
+}
 function paintG(p,d,man){
-  if(p==="xbox"){gDiag.xbox=d.diag?"Logros: "+d.diag:"";const av=$("xbAv");if(d.pic){av.style.backgroundImage=`url("${d.pic}")`;av.style.backgroundSize="cover";av.textContent=""}else{av.style.backgroundImage="";av.textContent=(d.tag||"X")[0].toUpperCase()}$("xbTag").textContent=d.tag;$("xbG").textContent=fmt(d.score);$("xbA").textContent=d.ach==null?"–":fmt(d.ach);$("xbL").textContent=d.last?gTxt(d.last.game,d.last.at):"–";}
+  if(p==="xbox"){gDiag.xbox=d.diag?"Logros: "+d.diag:"";const av=$("xbAv");if(d.pic){av.style.backgroundImage=`url("${d.pic}")`;av.style.backgroundSize="cover";av.textContent=""}else{av.style.backgroundImage="";av.textContent=(d.tag||"X")[0].toUpperCase()}$("xbTag").textContent=d.tag;$("xbG").textContent=fmt(d.score);$("xbA").textContent=d.ach==null?"–":fmt(d.ach);$("xbL").textContent=d.last?gTxt(d.last.game,d.last.at):"–";xbLists(d)}
   else if(p==="steam"){$("stH").textContent=fmt(d.hours)+" h";$("st2").textContent="+"+fmt(d.two,1)+" h";$("stM").textContent=d.top?`${d.top.name} · ${fmt(d.top.hours)} h`:"–";
     const rec=d.recent&&d.recent.length?d.recent:(d.names||[]).slice(0,5).map((n,i)=>({name:n,h:d.bars[i]}));
     const mx=Math.max(...rec.map(r=>r.h),.1);
