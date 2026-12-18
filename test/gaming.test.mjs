@@ -7,8 +7,10 @@ const rejects = async (p, kind) => { try { await p; } catch (e) { assert.equal(e
 
 await t('steam: horas, últimas 2 semanas, barras y más jugado', async () => {
   const games = [{ appid: 1, name: 'Factorio', playtime_forever: 18720, playtime_2weeks: 300 }, { appid: 2, name: 'Hades', playtime_forever: 600, playtime_2weeks: 90 }, { appid: 3, name: 'Viejo', playtime_forever: 60 }];
-  const seen = []; const f = async u => { seen.push(u); return resp({ response: { games } }); };
+  const seen = []; const f = async u => { seen.push(u); if (u.includes('GetPlayerAchievements')) return u.includes('appid=2') ? resp({}, 400) : resp({ playerstats: { achievements: [{ achieved: 1 }, { achieved: 0 }, { achieved: 1 }] } }); return resp({ response: { games } }); };
   const d = await getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '7656' }, fetchImpl: f });
+  assert.equal(d.recent[0].id, 1); assert.deepEqual(d.recent[0].ach, { d: 2, t: 3 }); assert.equal(d.recent[1].ach, null); assert.equal(d.recent[0].t, 312);
+  assert.equal(d.games, 3); assert.equal(d.played, 3);
   assert.equal(d.hours, 323); assert.equal(d.two, 6.5);
   assert.deepEqual(d.bars, [5, 1.5]); assert.deepEqual(d.names, ['Factorio', 'Hades']);
   assert.deepEqual(d.top, { name: 'Factorio', hours: 312 });
@@ -25,6 +27,16 @@ await t('xbox: gamertag, gamerscore, logros y último juego', async () => {
     : resp({ titles: [{ name: 'A', lastUnlock: '2026-10-10T10:00:00Z', achievement: { currentAchievements: 10 } }, { name: 'B', lastUnlock: '2026-10-15T10:00:00Z', achievement: { currentAchievements: 5 } }, { name: 'C', lastUnlock: '0001-01-01T00:00:00Z', achievement: { currentAchievements: 0 } }] });
   const d = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: f });
   assert.equal(d.tag, 'FedeNavarro'); assert.equal(d.score, 57683); assert.equal(d.ach, 15); assert.deepEqual(d.last, { game: 'B', at: '2026-10-15T10:00:00Z' });
+});
+await t('xbox: juegos recientes con portada/progreso y últimos logros del más reciente', async () => {
+  const f = async u => u.endsWith('/account') ? resp({ profileUsers: [{ settings: [{ id: 'Gamertag', value: 'F' }, { id: 'Gamerscore', value: '100' }] }] })
+    : u.includes('/achievements/title/') ? resp({ achievements: [{ name: 'Viejo', progressState: 'Achieved', progression: { timeUnlocked: '2026-01-01T10:00:00Z' }, rewards: [{ value: '10' }] }, { name: 'Nuevo', progressState: 'Achieved', progression: { timeUnlocked: '2026-02-01T10:00:00Z' }, rewards: [{ value: '25' }], mediaAssets: [{ url: 'http://i/x.png' }] }, { name: 'Sin', progressState: 'NotStarted', progression: { timeUnlocked: '0001-01-01T00:00:00Z' } }] })
+    : resp({ titles: [{ name: 'A', titleId: 11, displayImage: 'http://i/a.png', titleHistory: { lastTimePlayed: '2026-10-10T10:00:00Z' }, achievement: { currentAchievements: 10, totalAchievements: 40, currentGamerscore: 200, totalGamerscore: 1000, progressPercentage: 25 } }, { name: 'B', titleId: 12, titleHistory: { lastTimePlayed: '2026-10-15T10:00:00Z' }, achievement: { currentAchievements: 5 } }] });
+  const d = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: f });
+  assert.equal(d.recent.length, 2); assert.equal(d.recent[0].name, 'B'); assert.equal(d.recent[1].img, 'https://i/a.png'); assert.equal(d.recent[1].tot, 40); assert.equal(d.recent[1].p, 25);
+  assert.deepEqual(d.lastAch.map(x => x.name), ['Nuevo', 'Viejo']); assert.equal(d.lastAch[0].g, 25); assert.equal(d.lastAch[0].img, 'https://i/x.png');
+  const g = async u => (u.includes('/achievements/title/') ? resp({}, 500) : f(u));
+  const e = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: g }); assert.equal(e.recent.length, 2); assert.equal(e.lastAch, undefined);
 });
 await t('xbox: si fallan los logros, sigue dando el perfil; respuesta rara = error', async () => {
   const f = async u => u.endsWith('/account') ? resp({ profileUsers: [{ settings: [{ id: 'Gamertag', value: 'X' }] }] }) : resp({}, 500);

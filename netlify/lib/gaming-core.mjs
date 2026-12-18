@@ -26,9 +26,18 @@ export async function getSteam({ env, fetchImpl = fetch }) {
   const sum = k => games.reduce((a, g) => a + (+g[k] || 0), 0);
   const recent = games.filter(g => g.playtime_2weeks > 0).sort((a, b) => b.playtime_2weeks - a.playtime_2weeks).slice(0, 8);
   const top = games.reduce((a, g) => (!a || g.playtime_forever > a.playtime_forever ? g : a), null);
+  // Logros de los 3 juegos más recientes (1 petición cada uno; si un juego no tiene logros se ignora).
+  const achOf = async g => {
+    const j = await getJson(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${enc(env.STEAM_API_KEY)}&steamid=${enc(env.STEAM_ID)}&appid=${enc(g.appid)}&format=json`, fetchImpl);
+    const l = j?.playerstats?.achievements;
+    return Array.isArray(l) && l.length ? { d: l.filter(x => +x.achieved === 1).length, t: l.length } : null;
+  };
+  const achs = await Promise.allSettled(recent.slice(0, 3).map(achOf));
   return {
     hours: Math.round(sum('playtime_forever') / 60), two: r1(sum('playtime_2weeks') / 60),
     bars: recent.map(g => r1(g.playtime_2weeks / 60)), names: recent.map(g => g.name || 'Juego ' + g.appid),
+    recent: recent.slice(0, 5).map((g, i) => ({ id: g.appid, name: g.name || 'Juego ' + g.appid, h: r1(g.playtime_2weeks / 60), t: Math.round(g.playtime_forever / 60), ach: achs[i]?.status === 'fulfilled' ? achs[i].value : null })),
+    games: games.length, played: games.filter(g => g.playtime_forever > 0).length,
     top: top && top.playtime_forever > 0 ? { name: top.name || 'Juego ' + top.appid, hours: Math.round(top.playtime_forever / 60) } : null,
   };
 }
@@ -78,19 +87,37 @@ export async function getXbox({ env, fetchImpl = fetch }) {
     throw new GamingError('api', null, 'sin gamertag; campos recibidos: ' + (keys || 'ninguno'));
   }
   const score = sc || 0;
-  let ach = null, last = null, diag = null;
+  let ach = null, last = null, diag = null, recent = null, lastAch = null;
   try {
     const a = await getJson('https://api.xbl.io/v2/achievements', fetchImpl, h);
     const titles = xboxTitles(a);
     ach = titles.reduce((n, t) => n + (titleAch(t)), 0);
     const dated = titles.map(t => ({ t, at: titleDate(t) })).filter(x => x.at).sort((x, y) => y.at.localeCompare(x.at));
     if (dated[0]) last = { game: dated[0].t.name || dated[0].t.titleName || 'Juego', at: dated[0].at };
+    // Últimos juegos con portada y progreso de logros; y los últimos logros desbloqueados del más reciente.
+    const img = u => (typeof u === 'string' && /^(https?:)?\/\//.test(u) ? u.replace(/^http:/, 'https:') : null);
+    recent = dated.slice(0, 5).map(({ t, at }) => ({
+      id: t.titleId != null ? String(t.titleId) : null, name: t.name || t.titleName || 'Juego', img: img(t.displayImage), at,
+      a: titleAch(t), tot: num(t?.achievement?.totalAchievements), g: num(t?.achievement?.currentGamerscore), gt: num(t?.achievement?.totalGamerscore),
+      p: num(t?.achievement?.progressPercentage),
+    }));
+    if (recent[0]?.id) {
+      try {
+        const la = await getJson(`https://api.xbl.io/v2/achievements/title/${enc(recent[0].id)}`, fetchImpl, h);
+        const list = Array.isArray(la) ? la : (la?.achievements || la?.content?.achievements || la?.data?.achievements || []);
+        const when = x => x?.progression?.timeUnlocked || x?.timeUnlocked || '';
+        lastAch = list.filter(x => x && (x.progressState === 'Achieved' || (when(x) && !String(when(x)).startsWith('0001'))))
+          .sort((x, y) => String(when(y)).localeCompare(String(when(x)))).slice(0, 3)
+          .map(x => ({ name: x.name || 'Logro', at: when(x) || null, g: num(x.rewards?.[0]?.value) ?? num(x.gamerscore), img: img(x.mediaAssets?.[0]?.url || x.icon) }));
+        if (!lastAch.length) lastAch = null;
+      } catch (e) { if (e.kind === 'rate') throw e; }
+    }
     if (!ach || !last) {
       const ks = o => (o && typeof o === 'object' ? Object.keys(o).slice(0, 10).join(', ') : '–');
       diag = `respuesta: ${ks(a)}; juegos: ${titles.length}; campos de un juego: ${ks(titles[0])}; logros: ${ks(titles[0]?.achievement)}`;
     }
   } catch (e) { if (e.kind === 'rate') throw e; diag = 'logros no disponibles (' + (e.status || e.kind) + ')'; }
-  return { tag, score, ach, last, pic, ...(diag ? { diag } : {}) };
+  return { tag, score, ach, last, pic, ...(recent ? { recent } : {}), ...(lastAch ? { lastAch } : {}), ...(diag ? { diag } : {}) };
 }
 
 // ---------- PlayStation (psn-api, no oficial). El NPSSO equivale a tu contraseña de PlayStation. ----------
