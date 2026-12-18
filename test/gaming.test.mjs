@@ -28,6 +28,16 @@ await t('xbox: gamertag, gamerscore, logros y último juego', async () => {
   const d = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: f });
   assert.equal(d.tag, 'FedeNavarro'); assert.equal(d.score, 57683); assert.equal(d.ach, 15); assert.deepEqual(d.last, { game: 'B', at: '2026-10-15T10:00:00Z' });
 });
+await t('xbox: juegos recientes con portada/progreso y últimos logros del más reciente', async () => {
+  const f = async u => u.endsWith('/account') ? resp({ profileUsers: [{ settings: [{ id: 'Gamertag', value: 'F' }, { id: 'Gamerscore', value: '100' }] }] })
+    : u.includes('/achievements/title/') ? resp({ achievements: [{ name: 'Viejo', progressState: 'Achieved', progression: { timeUnlocked: '2026-01-01T10:00:00Z' }, rewards: [{ value: '10' }] }, { name: 'Nuevo', progressState: 'Achieved', progression: { timeUnlocked: '2026-02-01T10:00:00Z' }, rewards: [{ value: '25' }], mediaAssets: [{ url: 'http://i/x.png' }] }, { name: 'Sin', progressState: 'NotStarted', progression: { timeUnlocked: '0001-01-01T00:00:00Z' } }] })
+    : resp({ titles: [{ name: 'A', titleId: 11, displayImage: 'http://i/a.png', titleHistory: { lastTimePlayed: '2026-10-10T10:00:00Z' }, achievement: { currentAchievements: 10, totalAchievements: 40, currentGamerscore: 200, totalGamerscore: 1000, progressPercentage: 25 } }, { name: 'B', titleId: 12, titleHistory: { lastTimePlayed: '2026-10-15T10:00:00Z' }, achievement: { currentAchievements: 5 } }] });
+  const d = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: f });
+  assert.equal(d.recent.length, 2); assert.equal(d.recent[0].name, 'B'); assert.equal(d.recent[1].img, 'https://i/a.png'); assert.equal(d.recent[1].tot, 40); assert.equal(d.recent[1].p, 25);
+  assert.deepEqual(d.lastAch.map(x => x.name), ['Nuevo', 'Viejo']); assert.equal(d.lastAch[0].g, 25); assert.equal(d.lastAch[0].img, 'https://i/x.png');
+  const g = async u => (u.includes('/achievements/title/') ? resp({}, 500) : f(u));
+  const e = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: g }); assert.equal(e.recent.length, 2); assert.equal(e.lastAch, undefined);
+});
 await t('xbox: si fallan los logros, sigue dando el perfil; respuesta rara = error', async () => {
   const f = async u => u.endsWith('/account') ? resp({ profileUsers: [{ settings: [{ id: 'Gamertag', value: 'X' }] }] }) : resp({}, 500);
   const d = await getXbox({ env: { XBL_API_KEY: 'k' }, fetchImpl: f });
