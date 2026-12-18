@@ -142,6 +142,14 @@ body:not(.org) .tb .ta{display:none}
 .stx .kv{border-color:rgba(255,255,255,.18)}
 .stx h2{display:inline-block;background:#fff;color:#14161a;border-radius:999px;padding:5px 16px;margin-bottom:14px}
 .stx .chart{--bc:#66c0f4;--bn:#fff}
+.stl{margin:10px 0 4px;display:flex;flex-direction:column;gap:8px}
+.sr{display:grid;grid-template-columns:3.9rem 1fr auto;align-items:center;gap:10px;outline:none;border-radius:8px}
+.sr:focus-visible{box-shadow:0 0 0 2px #66c0f4}
+.sr img,.sr .sc{width:3.9rem;height:1.85rem;border-radius:6px;object-fit:cover;background:#2a2f38;display:flex;align-items:center;justify-content:center;font-weight:700;color:#c9ced6}
+.sn{font-size:.8125rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbr{height:5px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:5px;overflow:hidden}.sbr i{display:block;height:100%;border-radius:3px;background:#66c0f4}
+.sv{text-align:right;font-size:.8125rem;line-height:1.25}.sv b{display:block}.sa{font-size:.6875rem;color:#c9ced6}
+.sm{min-width:0}
 .psx{background:#00439c;color:#fff;overflow:hidden}
 .psx::before,.psx::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}
 .psx::before{width:120px;height:120px;right:-34px;bottom:-40px}.psx::after{width:46px;height:46px;right:70px;bottom:-14px}
@@ -361,8 +369,9 @@ body:not(.org) .tb .ta{display:none}
   <section class="card c3 stx" id="cSteam"><h2>Steam</h2>
     <div class="big" id="stH"></div><div class="sub">en total</div>
     <div class="kv"><span class="sub">Últimas 2 semanas</span><b id="st2"></b></div>
-    <div class="chart" id="stChart" style="height:40px;--bc:var(--prog);--bn:var(--ink)"></div>
+    <div class="stl" id="stList"></div>
     <div class="kv"><span class="sub">Más jugado</span><b id="stM"></b></div>
+    <div class="kv" id="stLibK"><span class="sub">Biblioteca</span><b id="stLib"></b></div>
   </section>
   <section class="card c3 psx" id="psCard"><h2>PlayStation</h2>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5a6 6 0 0 1-12 0V3z M6 4H2.5v2.2C2.5 8.4 4 10 6.4 10.3 M18 4h3.5v2.2c0 2.2-1.5 3.8-3.9 4.1 M10.8 14h2.4v3.2h3V20H7.8v-2.8h3z"/></symbol></defs></svg>
@@ -821,7 +830,13 @@ const gTxt=(game,at)=>at&&!isNaN(new Date(at))?`${game} · ${ago(at)}`:game;
 function paintG(p,d,man){
   if(p==="xbox"){gDiag.xbox=d.diag?"Logros: "+d.diag:"";const av=$("xbAv");if(d.pic){av.style.backgroundImage=`url("${d.pic}")`;av.style.backgroundSize="cover";av.textContent=""}else{av.style.backgroundImage="";av.textContent=(d.tag||"X")[0].toUpperCase()}$("xbTag").textContent=d.tag;$("xbG").textContent=fmt(d.score);$("xbA").textContent=d.ach==null?"–":fmt(d.ach);$("xbL").textContent=d.last?gTxt(d.last.game,d.last.at):"–";}
   else if(p==="steam"){$("stH").textContent=fmt(d.hours)+" h";$("st2").textContent="+"+fmt(d.two,1)+" h";$("stM").textContent=d.top?`${d.top.name} · ${fmt(d.top.hours)} h`:"–";
-    const b=d.bars&&d.bars.length?d.bars:[0];$("stChart").innerHTML=bars(b,null,b.length-1,d.names||null,"h");img("stChart","Horas por juego en las últimas 2 semanas: "+(d.names?d.names.map((n,i)=>n+" "+b[i]+" h").join(", "):"sin actividad"))}
+    const rec=d.recent&&d.recent.length?d.recent:(d.names||[]).slice(0,5).map((n,i)=>({name:n,h:d.bars[i]}));
+    const mx=Math.max(...rec.map(r=>r.h),.1);
+    $("stList").innerHTML=rec.length?rec.map(r=>{const a=r.ach?`<span class="sa">🏆 ${r.ach.d}/${r.ach.t}</span>`:"";
+      const tip=`${r.name}: ${fmt(r.h,1)} h en 2 semanas${r.t?` · ${fmt(r.t)} h en total`:""}${r.ach?` · ${r.ach.d} de ${r.ach.t} logros`:""}`;
+      return`<div class="sr" data-tip="${esc(tip)}" tabindex="0">${r.id?`<img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${r.id}/header.jpg" alt="" loading="lazy" data-i="${esc(r.name[0]||"?")}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sc',textContent:this.dataset.i}))">`:`<span class="sc">${esc(r.name[0]||"?")}</span>`}<div class="sm"><div class="sn">${esc(r.name)}</div><div class="sbr"><i style="width:${Math.max(4,r.h/mx*100).toFixed(0)}%"></i></div></div><div class="sv"><b>${fmt(r.h,1)} h</b>${a}</div></div>`}).join(""):'<div class="sub" style="padding:8px 0">Sin actividad en las últimas 2 semanas</div>';
+    $("stLibK").style.display=d.games?"":"none";if(d.games)$("stLib").textContent=`${fmt(d.games)} juegos · ${fmt(d.played)} jugados`;
+    }
   else if(p==="ps"){psFill(d);$("psLast").textContent=d.last?gTxt(d.last.game,d.last.at):"–"}
   else if(p==="nintendo"){nsCode=d.code;$("nsCode").textContent=d.code}
   if(!man)gLive[p]=true;gNotes();
@@ -840,7 +855,7 @@ $("psF").onsubmit=async ev=>{ev.preventDefault();const v={level:psNum("pfL",999)
 const G_SEC={xbox:()=>$("gaming"),steam:()=>$("stH").closest("section"),ps:()=>$("psL").closest("section")};
 function gNotes(){for(const k in G_SEC){if(k==="ps"){const sec=G_SEC.ps();let n=sec.querySelector(".gn");if(!n){n=document.createElement("div");n.className="sub gn";n.style.marginTop="6px";sec.appendChild(n)}n.textContent=gLive.ps?"":psLoad()?"Escritos a mano":"Pulsa Editar para poner tus trofeos";continue}const sec=G_SEC[k]();let n=sec.querySelector(".gn");if(!n){n=document.createElement("div");n.className="sub gn";n.style.marginTop="6px";sec.appendChild(n)}n.textContent=gLive[k]?(gDiag[k]||""):"Datos de ejemplo"+(gErr[k]?" · "+(GE[gErr[k].split(" ")[0]]||gErr[k].split(" ")[0])+(gErr[k].includes(" ")?" "+gErr[k].split(" ")[1]:"")+(gDet[k]?" · "+gDet[k]:""):"")}}
 paintG0();
-function paintG0(){const x=DATA.xbox;paintG("xbox",{tag:x.tag,score:x.score,ach:x.ach,last:{game:x.last,at:null}});const st=DATA.steam;paintG("steam",{hours:st.hours,two:st.two,bars:st.bars,names:null,top:{name:st.top.split(" · ")[0],hours:parseInt(st.top.split(" · ")[1])}});paintG("nintendo",DATA.nintendo);paintPs();for(const k in gLive)delete gLive[k];gNotes()}
+function paintG0(){const x=DATA.xbox;paintG("xbox",{tag:x.tag,score:x.score,ach:x.ach,last:{game:x.last,at:null}});const st=DATA.steam;paintG("steam",{hours:st.hours,two:st.two,bars:st.bars,names:["Factorio","Hades","Celeste","Elden Ring","Stardew Valley"],top:{name:st.top.split(" · ")[0],hours:parseInt(st.top.split(" · ")[1])}});paintG("nintendo",DATA.nintendo);paintPs();for(const k in gLive)delete gLive[k];gNotes()}
 $("nsCopy").onclick=async()=>{const b=$("nsCopy");try{await navigator.clipboard.writeText(nsCode);b.textContent="Copiado"}catch(e){b.textContent="No se pudo copiar"}setTimeout(()=>b.textContent="Copiar código",1500)};
 async function loadGaming(){
   const key=sget(SK);if(!key)return;
