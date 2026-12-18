@@ -7,14 +7,25 @@ const rejects = async (p, kind) => { try { await p; } catch (e) { assert.equal(e
 
 await t('steam: horas, últimas 2 semanas, barras y más jugado', async () => {
   const games = [{ appid: 1, name: 'Factorio', playtime_forever: 18720, playtime_2weeks: 300 }, { appid: 2, name: 'Hades', playtime_forever: 600, playtime_2weeks: 90 }, { appid: 3, name: 'Viejo', playtime_forever: 60 }];
-  const seen = []; const f = async u => { seen.push(u); if (u.includes('GetPlayerAchievements')) return u.includes('appid=2') ? resp({}, 400) : resp({ playerstats: { achievements: [{ achieved: 1 }, { achieved: 0 }, { achieved: 1 }] } }); return resp({ response: { games } }); };
+  const seen = []; const f = async u => { seen.push(u); if (u.includes('GetPlayerAchievements')) return u.includes('appid=2') ? resp({}, 400) : resp({ playerstats: { achievements: [{ achieved: 1, name: 'Primero', unlocktime: 1700000000 }, { achieved: 0, name: 'No' }, { achieved: 1, name: 'Segundo', unlocktime: 1700001000 }] } }); return resp({ response: { games } }); };
   const d = await getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '7656' }, fetchImpl: f });
   assert.equal(d.recent[0].id, 1); assert.deepEqual(d.recent[0].ach, { d: 2, t: 3 }); assert.equal(d.recent[1].ach, null); assert.equal(d.recent[0].t, 312);
   assert.equal(d.games, 3); assert.equal(d.played, 3);
+  assert.deepEqual(d.lastAch.map(x => x.name), ['Segundo', 'Primero']); assert.equal(d.lastAch[0].game, 'Factorio'); assert.equal(d.lastAch[0].at, '2023-11-14T22:30:00.000Z');
   assert.equal(d.hours, 323); assert.equal(d.two, 6.5);
   assert.deepEqual(d.bars, [5, 1.5]); assert.deepEqual(d.names, ['Factorio', 'Hades']);
   assert.deepEqual(d.top, { name: 'Factorio', hours: 312 });
   assert.ok(seen[0].includes('steamid=7656'));
+});
+await t('steam: horas del mes con el total guardado al cambiar de mes', async () => {
+  const mk = (forever, two) => async u => resp({ response: { games: [{ appid: 1, name: 'A', playtime_forever: forever, playtime_2weeks: two }] } });
+  const store = mem(); const env = { STEAM_API_KEY: 'K', STEAM_ID: '1' };
+  const d1 = await getSteam({ env, store, now: Date.parse('2026-12-18T12:00:00Z'), fetchImpl: mk(6000, 300) });
+  assert.equal(d1.monthApprox, true); assert.equal(d1.month, 5); // 100 h - 5 h de las 2 semanas
+  const d2 = await getSteam({ env, store, now: Date.parse('2026-12-20T12:00:00Z'), fetchImpl: mk(6120, 300) });
+  assert.equal(d2.month, 7); // base 95 h -> 102 h
+  const d3 = await getSteam({ env, store, now: Date.parse('2027-01-02T12:00:00Z'), fetchImpl: mk(6300, 100) });
+  assert.equal(d3.monthApprox, false); assert.equal(d3.month, 3); // base = último total de diciembre (102 h) -> 105 h
 });
 await t('steam: perfil privado, clave mala, sin configurar', async () => {
   await rejects(getSteam({ env: { STEAM_API_KEY: 'K', STEAM_ID: '1' }, fetchImpl: async () => resp({ response: {} }) }), 'private');
